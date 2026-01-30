@@ -50,6 +50,180 @@ app.get("/api/categories", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// ============================
+// ✅ CREATE CATEGORY (ADMIN)
+// ============================
+app.post("/api/categories", async (req, res) => {
+  try {
+    const { name, parent_id, image } = req.body;
+
+    const { data, error } = await supabase
+      .from("categories")
+      .insert([
+        {
+          name,
+          parent_id: parent_id || null,
+          image,
+        },
+      ])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// ============================
+// ✅ UPDATE CATEGORY
+// ============================
+app.put("/api/categories/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    const { name, parent_id, image } = req.body;
+
+    const { data, error } = await supabase
+      .from("categories")
+      .update({
+        name,
+        parent_id,
+        image,
+      })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// ============================
+// ✅ DELETE CATEGORY
+// ============================
+app.delete("/api/categories/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    // (Optional) related products delete
+    await supabase.from("products").delete().eq("category_id", id);
+
+    const { error } = await supabase.from("categories").delete().eq("id", id);
+
+    if (error) throw error;
+
+    res.json({ message: "Category deleted" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// ============================
+// ✅ CREATE PRODUCT (ADMIN)
+// ============================
+app.post("/api/products", async (req, res) => {
+  try {
+    const { name, price, category_id, images, description, raw_text } =
+      req.body;
+
+    // Safety
+    if (!name || !price || !category_id) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    const { data, error } = await supabase
+      .from("products")
+      .insert([
+        {
+          name,
+          price,
+          category_id,
+
+          // ✅ DB requires these
+          url: null, // эсвэл generate хийж болно
+          sections: JSON.stringify({}), // empty JSON
+
+          // ✅ TEXT column
+          images: JSON.stringify(images || []),
+
+          description: description || null,
+          raw_text: raw_text || null,
+        },
+      ])
+      .select()
+      .single();
+
+    if (error) {
+      console.error("SUPABASE ERROR:", error);
+      throw error;
+    }
+
+    res.json(data);
+  } catch (err) {
+    console.error("CREATE PRODUCT ERROR:", err);
+
+    res.status(500).json({
+      error: err.message,
+      details: err,
+    });
+  }
+});
+
+// ============================
+// ✅ UPDATE PRODUCT
+// ============================
+app.put("/api/products/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    const { name, price, category_id, images, description, raw_text } =
+      req.body;
+
+    const { data, error } = await supabase
+      .from("products")
+      .update({
+        name,
+        price,
+        category_id,
+
+        images: JSON.stringify(images || []),
+
+        description: description || null,
+        raw_text: raw_text || null,
+      })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json(data);
+  } catch (err) {
+    console.error("UPDATE ERROR:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================
+// ✅ DELETE PRODUCT
+// ============================
+app.delete("/api/products/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    const { error } = await supabase.from("products").delete().eq("id", id);
+
+    if (error) throw error;
+
+    res.json({ message: "Product deleted" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // ============================
 // ✅ GET PRODUCTS
